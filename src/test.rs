@@ -372,6 +372,8 @@ fn parse_ocr_line(raw_line: &str) -> Option<ParsedVocabItem> {
 }
 
 pub(crate) fn get_json_test(img_path: &str) -> std::io::Result<()> {
+    vocab_imageprep::warmup().expect("模型预热失败");
+
     let json = vocab_imageprep::process_image_to_json(img_path)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
     println!("{}", json);
