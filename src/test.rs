@@ -376,6 +376,38 @@ pub(crate) fn get_json_test(img_path: &str) -> std::io::Result<()> {
 
     let json = vocab_imageprep::process_image_to_json(img_path)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
-    println!("{}", json);
+
+    let root: Value = serde_json::from_str(&json)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+
+    // 1. 提取带几何坐标的文本框，按空间位置排序并合并断行
+    let mut boxes = Vec::new();
+    collect_ocr_boxes(&root, &mut boxes);
+    let lines = sort_and_merge_boxes(boxes);
+
+    // 2. 过滤提取单词 + 词性 + 中文
+    let vocab_list: Vec<ParsedVocabItem> = lines
+        .iter()
+        .filter_map(|line| parse_ocr_line(line))
+        .collect();
+
+    // 3. 逐个打印结果
+    if vocab_list.is_empty() {
+        println!("该页面没有单词列表");
+    } else {
+        println!("\n=== 提取到的单词列表（共 {} 个）===", vocab_list.len());
+        for (idx, item) in vocab_list.iter().enumerate() {
+            let meanings_str: Vec<String> = item
+                .entries
+                .iter()
+                .map(|(pos, cn)| match pos {
+                    Some(p) => format!("{} {}", p, cn),
+                    None => cn.clone(),
+                })
+                .collect();
+            println!("{}. {} -> {}", idx + 1, item.word, meanings_str.join(" | "));
+        }
+    }
+
     Ok(())
 }
